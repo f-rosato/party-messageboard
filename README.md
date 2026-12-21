@@ -1,13 +1,17 @@
 # Party messageboard
 
+A live messageboard for parties: guests scan a QR code on the big screen and
+post messages and photos from their phones, which appear on the screen in real
+time.
+
 - `/` — dashboard, shows messages live plus a QR code to `/post` (put it on the TV/projector)
 - `/post` — phone page: set your name once, then post text and/or a photo
   (photos are shrunk on the phone to ~1600px JPEG, location data stripped)
 - Right-click a message on the dashboard to delete it
 
-The app has **no login of its own**. Put it behind ngrok (or anything else) with
-a password. Caddy only listens on `127.0.0.1` by default, so nothing can reach
-it except through that.
+The app has **no login of its own**. Put it behind a tunnel or reverse proxy
+that asks for a password; this guide uses ngrok. By default Caddy only listens
+on `127.0.0.1`, so nothing can reach the app except through that tunnel.
 
 ## Where to run it
 
@@ -54,8 +58,9 @@ After changing `.env`, run `docker compose up -d` again.
 
 ### Password in a file: `tp.yml`
 
-Instead of `--basic-auth`, you can keep the login in [tp.yml](tp.yml), an
-[ngrok Traffic Policy](https://ngrok.com/docs/traffic-policy/) file. It runs a
+Instead of `--basic-auth`, you can keep the login in `tp.yml`, an
+[ngrok Traffic Policy](https://ngrok.com/docs/traffic-policy/) file. Copy
+[tp.yml.example](tp.yml.example) to `tp.yml` and set the credentials. It runs a
 `basic-auth` action on every request before it reaches the app, so this does
 the same thing as `--basic-auth`, but the password isn't in your shell history
 or command line:
@@ -75,17 +80,18 @@ on_http_request:
 
 Use the same user and password for `AUTH_USER` / `AUTH_PASSWORD` in `.env` so the
 dashboard card shows the right login. `tp.yml` holds the password in plain text,
-so don't share it or put it in version control.
+so don't share it; it is already listed in `.gitignore`.
 
 ## On a server
 
-Run ngrok on the server itself, next to Docker. Since everything goes out through
-ngrok, the server needs **no inbound ports** besides SSH: you can close 80/443 in
-both the Oracle security list and the VM firewall again.
+Any machine that runs Docker works: a home server, a VPS, a cloud VM. Run ngrok
+on the same machine as Docker. ngrok makes an outgoing connection, so the server
+doesn't need any inbound ports open for the app (keep whatever you use to manage
+it, such as SSH).
 
-Containers restart on their own after a reboot as long as Docker is enabled
-(`sudo systemctl enable docker`); run ngrok as a service too (`ngrok service install`)
-so it comes back as well. Oracle's free Ampere (ARM) VMs work: all images are multi-arch.
+To have everything come back after a reboot, make sure Docker starts at boot
+(on most Linux systems: `sudo systemctl enable docker`) and install ngrok as a
+service (`ngrok service install`). The containers restart on their own.
 
 ## Without ngrok (LAN, or Caddy doing HTTPS itself)
 
@@ -122,7 +128,7 @@ restart or reload). Each entry:
 | `seconds`   | Time to cross the screen                                        | `8`      |
 | `size`      | Height in rem                                                   | `6`      |
 
-Example, a second egg:
+Example entry:
 
 ```json
 { "match": ["auguri", "buon natale"], "content": "🎁🎄🎁", "caption": "Auguri!", "direction": "right", "seconds": 6 }
@@ -141,7 +147,8 @@ restore into a running stack:
 gunzip -c messageboard-YYYYMMDD-HHMM.sql.gz | docker compose exec -T db psql -U board board
 ```
 
-Wipe all messages afterwards: `docker compose down -v`.
+To wipe all messages and photos, stop the stack and delete its data volumes with
+`docker compose down -v`.
 
 ### Exporting a backup to images and documents
 
@@ -153,7 +160,8 @@ python -m venv .venv
 .venv/Scripts/pip install -r requirements-export.txt   # .venv/bin/pip on Linux/macOS
 ```
 
-Put the dump (`.sql` or `.sql.gz`) in `messageboard_dump/` and run:
+Create a `messageboard_dump/` folder next to the script, put the dump (`.sql` or
+`.sql.gz`) in it and run:
 
 ```sh
 .venv/Scripts/python export_dump.py --preview   # only the first photo, to check the style

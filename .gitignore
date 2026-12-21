@@ -5,3 +5,5 @@ output
 tp.yml
 *__pycache__**
 *.sql
+*.sql.gz
+messageboard_dump/
