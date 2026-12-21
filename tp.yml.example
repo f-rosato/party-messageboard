@@ -1,0 +1,6 @@
+on_http_request:
+  - actions:
+      - type: basic-auth
+        config:
+          credentials:
+            - "singleuser:password_of_more_than_8_characters"

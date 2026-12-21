@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merry Christmas! 🎄</title>
+<link rel="stylesheet" href="/static/festive.css">
+<style>
+  /* Floating "join" card, bottom right. --scale is set with the +/- keys. */
+  .join {
+    position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 5;
+    transform: scale(var(--scale, 1)); transform-origin: bottom right;
+    transition: transform .15s ease-out;
+    min-width: 210px; max-width: 420px; padding: 16px 16px 14px; box-sizing: border-box;
+    background: var(--snow); color: var(--ink); text-align: center;
+    border: 5px solid var(--berry); border-radius: 16px;
+    box-shadow: 0 0 0 3px var(--gold), 0 12px 40px rgba(0,0,0,.6);
+  }
+  .join::before {
+    content: "🎀"; position: absolute; top: -28px; left: 50%; transform: translateX(-50%); font-size: 2.2rem;
+  }
+  .join h2 { margin: 0 0 8px; font: italic 700 1.35rem Georgia, serif; color: var(--berry-dark); }
+  .join img { display: block; width: 168px; height: 168px; margin: 0 auto; }
+  .creds {
+    display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 10px;
+    margin: 10px 0 0; padding-top: 10px; border-top: 2px dashed #d9ccb4; text-align: left;
+  }
+  .creds[hidden] { display: none; }
+  .creds dt { font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a7a6a; }
+  .creds dd { margin: 0; font: 700 1.15rem ui-monospace, Consolas, monospace; color: var(--berry-dark); white-space: nowrap; }
+
+  main { padding: 1.5rem 2rem 3rem; }
+  #list { list-style: none; margin: 0; padding: 0; columns: 340px; column-gap: 1.5rem; }
+  #list li {
+    break-inside: avoid; margin-bottom: 1.5rem;
+    background: var(--snow); color: var(--ink);
+    border-radius: 12px; padding: 1rem 1.2rem 1.1rem;
+    border-top: 8px solid var(--berry);
+    box-shadow: 0 6px 20px rgba(0,0,0,.35);
+    position: relative;
+  }
+  #list li:nth-child(3n+2) { border-top-color: #1f7a4d; }
+  #list li:nth-child(3n) { border-top-color: var(--gold); }
+  #list li.new { animation: drop .7s cubic-bezier(.2,1.4,.4,1); }
+  #list li.gone { transition: opacity .4s, transform .4s; opacity: 0; transform: scale(.85); }
+  .name { font-family: Georgia, serif; font-style: italic; font-weight: 700; color: var(--berry-dark); font-size: 1.35rem; }
+  .time { color: #9a8a7a; font-size: .9rem; margin-left: .5rem; }
+  .body { font-size: 1.7rem; margin-top: .35rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .photo {
+    display: block; width: 100%; max-height: 60vh; object-fit: contain;
+    margin-top: .5rem; border-radius: 8px; background: #efe6d6;
+  }
+  #empty { text-align: center; color: #cfe3d6; padding: 4rem 2rem; font-size: 1.8rem; }
+  #empty .festive-title { font-size: 3.4rem; line-height: 1.6; }
+  /* Easter eggs (configured in eggs/eggs.json): something flies across the screen. */
+  .egg {
+    position: fixed; left: 0; z-index: 10; pointer-events: none; white-space: nowrap;
+    line-height: 1; animation: fly-left 8s linear forwards;
+  }
+  .egg.right { animation-name: fly-right; }
+  .egg .bob { display: inline-flex; align-items: center; position: relative; animation: bob 1.2s ease-in-out infinite alternate; }
+  .egg .bob img { height: 1em; }
+  .egg .trail { font-size: .5em; opacity: .9; }
+  .egg .caption {
+    position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: .1em;
+    font: italic 700 .4em Georgia, serif; color: var(--gold);
+    text-shadow: 0 0 14px rgba(242, 193, 78, .7), 0 2px 0 var(--berry-dark);
+  }
+  @keyframes fly-left { from { transform: translateX(100vw); } to { transform: translateX(-100%); } }
+  @keyframes fly-right { from { transform: translateX(-100%); } to { transform: translateX(100vw); } }
+  @keyframes bob { from { transform: translateY(-14px) rotate(-3deg); } to { transform: translateY(14px) rotate(3deg); } }
+  @keyframes drop {
+    0% { transform: translateY(-40px) scale(.9) rotate(-3deg); opacity: 0; box-shadow: 0 0 40px 10px var(--gold); }
+    100% { transform: none; opacity: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="lights"></div>
+<main>
+  <div id="empty"><span class="festive-title">Merry Christmas! 🎄</span><br>Scan the code to post the first message</div>
+  <ul id="list"></ul>
+</main>
+<aside class="join">
+  <h2>Scan to post</h2>
+  <img src="/qr.svg" alt="QR code to the post page">
+  <dl class="creds">
+    <dt>User</dt><dd id="user"></dd>
+    <dt>Password</dt><dd id="password"></dd>
+  </dl>
+</aside>
+<script src="/static/festive.js" defer></script>
+<script>
+  fetch(location.origin + "/api/join").then(r => r.json()).then(d => {
+    document.getElementById("user").textContent = d.user;
+    document.getElementById("password").textContent = d.password;
+    // No credentials configured: just the QR code.
+    document.querySelector(".creds").hidden = !d.user && !d.password;
+  });
+  // +/- resize the join card (for tuning on the projector); 0 resets. Remembered.
+  const join = document.querySelector(".join");
+  let scale = parseFloat(localStorage.getItem("joinScale")) || 1;
+  const applyScale = () => {
+    join.style.setProperty("--scale", scale);
+    localStorage.setItem("joinScale", scale);
+  };
+  applyScale();
+  addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;  // leave browser zoom alone
+    // e.key follows the keyboard layout (Italian/Swiss "+" key too); e.code is the fallback.
+    const k = e.key && e.key !== "Unidentified" ? e.key
+      : { Equal: "+", NumpadAdd: "+", Minus: "-", NumpadSubtract: "-", Digit0: "0", Numpad0: "0" }[e.code];
+    if (k === "+" || k === "=") scale = Math.min(4, scale * 1.1);
+    else if (k === "-" || k === "_") scale = Math.max(.4, scale / 1.1);
+    else if (k === "0") scale = 1;
+    else return;
+    e.preventDefault();
+    applyScale();
+  });
+
+  const list = document.getElementById("list");
+  const empty = document.getElementById("empty");
+  const seen = new Set();
+  const MAX = 20; // cards on screen; older ones drop off the bottom
+
+  function render(m, isNew) {
+    if (seen.has(m.id)) return;
+    seen.add(m.id);
+    empty.style.display = "none";
+    const li = document.createElement("li");
+    if (isNew) li.className = "new";
+    li.dataset.id = m.id;
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = m.name;
+    const time = document.createElement("span");
+    time.className = "time";
+    time.textContent = new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    li.append(name, time);
+    if (m.image) {
+      const img = document.createElement("img");
+      img.className = "photo";
+      img.src = m.image;
+      img.alt = "Photo from " + m.name;
+      li.append(img);
+    }
+    if (m.body) {
+      const body = document.createElement("div");
+      body.className = "body";
+      body.textContent = m.body;
+      li.append(body);
+    }
+    // Keep newest first: insert before the first card that is older.
+    const older = [...list.children].find(c => +c.dataset.id < m.id);
+    list.insertBefore(li, older || null);
+    while (list.children.length > MAX) {
+      seen.delete(+list.lastElementChild.dataset.id);
+      list.lastElementChild.remove();
+    }
+  }
+
+  // (Re)load the latest messages; already shown ones are skipped by id.
+  function load() {
+    fetch(location.origin + "/api/messages?limit=" + MAX).then(r => r.json())
+      .then(msgs => msgs.forEach(m => render(m, false)));
+  }
+
+  // Subscribe first, then load history; duplicates are skipped by id.
+  const es = new EventSource(location.origin + "/api/stream");
+  // The server says "hello" right away. If it never arrives, streaming is being
+  // blocked (some proxies and tunnels buffer it): poll instead.
+  let streaming = false;
+  es.addEventListener("hello", () => { streaming = true; });
+  setTimeout(() => { if (!streaming) { es.close(); startPolling(); } }, 6000);
+
+  function startPolling() {
+    console.info("Live stream unavailable, polling every 3 s");
+    let newest = Math.max(0, ...seen);
+    setInterval(async () => {
+      let msgs;
+      try { msgs = await (await fetch(location.origin + "/api/messages?limit=" + MAX)).json(); }
+      catch { return; }
+      const ids = new Set(msgs.map(m => m.id));
+      for (const li of [...list.children]) if (!ids.has(+li.dataset.id)) removeCard(li.dataset.id);
+      for (const m of msgs.slice().reverse()) {
+        const isNew = m.id > newest;
+        if (seen.has(m.id)) continue;
+        render(m, isNew);
+        if (isNew) eggsFor(m);
+      }
+      newest = Math.max(newest, ...ids);
+    }, 3000);
+  }
+  es.addEventListener("message", (e) => {
+    const m = JSON.parse(e.data);
+    render(m, true);
+    eggsFor(m);
+  });
+  es.addEventListener("delete", (e) => removeCard(JSON.parse(e.data).id));
+
+  function removeCard(id) {
+    const li = list.querySelector(`li[data-id="${id}"]`);
+    if (!li) return;
+    li.classList.add("gone");
+    setTimeout(() => {
+      li.remove();
+      seen.delete(+id);
+      if (!list.children.length) empty.style.display = "";
+      load(); // refill the slot with the next older message
+    }, 400);
+  }
+
+  // Right-click a card to delete it (on every open dashboard).
+  list.addEventListener("contextmenu", (e) => {
+    const li = e.target.closest("li");
+    if (!li) return;
+    e.preventDefault();
+    fetch(location.origin + "/api/messages/" + li.dataset.id, { method: "DELETE" });
+    removeCard(li.dataset.id);
+  });
+
+  // Easter eggs, from eggs/eggs.json. Re-checked every 5 s, so edits show up on
+  // the projector almost immediately. "no-cache" revalidates with the ETag, so an
+  // unchanged file costs a tiny 304 reply.
+  let eggs = [];
+  function loadEggs() {
+    fetch(location.origin + "/eggs/eggs.json", { cache: "no-cache" })
+      .then(r => r.json())
+      .then(list => { eggs = Array.isArray(list) ? list : []; })
+      .catch(err => console.warn("eggs.json not loaded, keeping previous eggs:", err));
+  }
+  loadEggs();
+  setInterval(loadEggs, 5000);
+
+  // Every egg whose "match" words appear in the message (any case) flies once.
+  function eggsFor(m) {
+    const text = (m.body || "").toLowerCase();
+    for (const egg of eggs) {
+      const words = [].concat(egg.match || []);
+      if (words.some(w => w && text.includes(String(w).toLowerCase()))) flyEgg(egg);
+    }
+  }
+
+  function flyEgg(egg) {
+    const right = egg.direction === "right";
+    const el = document.createElement("div");
+    el.className = "egg" + (right ? " right" : "");
+    el.style.top = (15 + Math.random() * 45) + "vh";
+    el.style.fontSize = (egg.size || 6) + "rem";
+    el.style.animationDuration = (egg.seconds || 8) + "s";
+
+    const bob = document.createElement("span");
+    bob.className = "bob";
+    const main = document.createElement(egg.image ? "img" : "span");
+    if (egg.image) { main.src = "/eggs/" + egg.image; main.alt = ""; }
+    else main.textContent = egg.content || "";
+    const trail = document.createElement("span");
+    trail.className = "trail";
+    trail.textContent = egg.trail || "";
+    // The trail goes behind, opposite to the direction of travel.
+    right ? bob.append(trail, main) : bob.append(main, trail);
+    if (egg.caption) {
+      const cap = document.createElement("span");
+      cap.className = "caption";
+      cap.textContent = egg.caption;
+      bob.append(cap);
+    }
+    el.append(bob);
+    el.addEventListener("animationend", (ev) => { if (ev.target === el) el.remove(); });
+    document.body.append(el);
+  }
+
+  load();
+</script>
+</body>
+</html>

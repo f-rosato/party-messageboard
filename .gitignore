@@ -1,0 +1,7 @@
+.venv
+.emoji_cache
+output
+.env
+tp.yml
+*__pycache__**
+*.sql

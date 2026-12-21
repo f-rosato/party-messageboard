@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c3b2a">
+<title>Send a Christmas message 🎄</title>
+<link rel="stylesheet" href="/static/festive.css">
+<style>
+  main { padding: 1.2rem 1.2rem 2rem; max-width: 520px; margin: 0 auto; }
+  h1 { margin: .4rem 0 .2rem; font-size: 2.2rem; text-align: center; }
+  .sub { text-align: center; color: #cfe3d6; margin: 0 0 1rem; }
+  .card {
+    background: var(--snow); color: var(--ink); border-radius: 14px;
+    padding: 1rem 1.1rem 1.2rem; border-top: 8px solid var(--berry);
+    box-shadow: 0 8px 26px rgba(0,0,0,.45);
+  }
+  label { display: block; margin: .8rem 0 .3rem; font-weight: 600; color: var(--berry-dark); }
+  label:first-child { margin-top: 0; }
+  input, textarea, button {
+    width: 100%; box-sizing: border-box; font-size: 1.1rem; padding: .8rem;
+    border-radius: 10px; border: 2px solid #e3d8c6; background: #fff; color: var(--ink);
+    font-family: inherit;
+  }
+  input:focus, textarea:focus { outline: none; border-color: var(--gold); }
+  textarea { height: 8rem; resize: vertical; }
+  button {
+    margin-top: 1rem; border: none; font-weight: 700; font-size: 1.2rem; color: #fff;
+    background: repeating-linear-gradient(-45deg, var(--berry) 0 14px, var(--berry-dark) 14px 28px);
+    box-shadow: 0 4px 0 #5e0715;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 0 #5e0715; }
+  button:disabled { opacity: .5; }
+  #status { margin-top: 1rem; min-height: 1.5rem; text-align: center; font-size: 1.15rem; }
+  #status.ok { color: var(--gold); }
+  #status.err { color: #ff9a9a; }
+  .photo-btn {
+    display: block; margin-top: .8rem; padding: .75rem; text-align: center; cursor: pointer;
+    border: 2px dashed #c9b89c; border-radius: 10px; color: #1f7a4d; font-weight: 700; font-size: 1.1rem;
+  }
+  #photo { display: none; }
+  #preview { position: relative; margin-top: .8rem; display: none; }
+  #preview img { display: block; width: 100%; border-radius: 10px; }
+  #preview button {
+    position: absolute; top: 8px; right: 8px; width: 2.4rem; height: 2.4rem; margin: 0; padding: 0;
+    border-radius: 50%; background: rgba(0,0,0,.65); box-shadow: none; font-size: 1.2rem;
+  }
+</style>
+</head>
+<body>
+<div class="lights"></div>
+<main>
+  <h1 class="festive-title">Ho ho ho! 🎅</h1>
+  <p class="sub">Send a message to the big screen</p>
+  <form id="form" class="card">
+    <label for="name">Your name</label>
+    <input id="name" maxlength="40" required autocomplete="nickname">
+    <label for="body">Message</label>
+    <textarea id="body" maxlength="500" placeholder="Merry Christmas everyone!"></textarea>
+    <label class="photo-btn" for="photo">📷 Add a photo</label>
+    <input id="photo" type="file" accept="image/*">
+    <div id="preview"><img alt="Photo preview"><button type="button" id="unphoto" aria-label="Remove photo">✕</button></div>
+    <button id="send" type="submit">Send 🎁</button>
+  </form>
+  <div id="status"></div>
+</main>
+<script src="/static/festive.js" defer></script>
+<script>
+  const nameEl = document.getElementById("name");
+  const bodyEl = document.getElementById("body");
+  const send = document.getElementById("send");
+  const status = document.getElementById("status");
+
+  const photoEl = document.getElementById("photo");
+  const photoBtn = document.querySelector(".photo-btn");
+  const preview = document.getElementById("preview");
+  let photo = null; // shrunk JPEG Blob, ready to upload
+
+  // Decode any phone photo (keeps EXIF rotation), scale to <=1600px, re-encode
+  // as JPEG. This also drops metadata such as GPS location.
+  async function shrink(file, max = 1600) {
+    let src;
+    try {
+      src = await createImageBitmap(file);
+    } catch {
+      src = new Image();
+      src.src = URL.createObjectURL(file);
+      await src.decode();
+    }
+    const w = src.width, h = src.height, k = Math.min(1, max / Math.max(w, h));
+    const c = document.createElement("canvas");
+    c.width = Math.round(w * k);
+    c.height = Math.round(h * k);
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    return new Promise((ok, fail) => c.toBlob(b => b ? ok(b) : fail(new Error("encode failed")), "image/jpeg", 0.82));
+  }
+
+  function setPhoto(blob) {
+    photo = blob;
+    const img = preview.querySelector("img");
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = blob ? URL.createObjectURL(blob) : "";
+    preview.style.display = blob ? "block" : "none";
+    photoBtn.style.display = blob ? "none" : "block";
+  }
+
+  photoEl.addEventListener("change", async () => {
+    const file = photoEl.files[0];
+    photoEl.value = "";
+    if (!file) return;
+    status.textContent = "Preparing photo…";
+    status.className = "";
+    try {
+      setPhoto(await shrink(file));
+      status.textContent = "";
+    } catch {
+      status.textContent = "Couldn't read that photo, try another one.";
+      status.className = "err";
+    }
+  });
+  document.getElementById("unphoto").addEventListener("click", () => setPhoto(null));
+
+  nameEl.value = localStorage.getItem("name") || "";
+  if (nameEl.value) bodyEl.focus();
+
+  document.getElementById("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = nameEl.value.trim(), body = bodyEl.value.trim();
+    if (!name) return nameEl.focus();
+    if (!body && !photo) {
+      status.textContent = "Write a message or add a photo 🎄";
+      status.className = "err";
+      return;
+    }
+    localStorage.setItem("name", name);
+    send.disabled = true;
+    status.textContent = "";
+    status.className = "";
+    try {
+      const form = new FormData();
+      form.append("name", name);
+      form.append("body", body);
+      if (photo) form.append("image", photo, "photo.jpg");
+      if (photo) status.textContent = "Sending photo…";
+      const r = await fetch(location.origin + "/api/messages", { method: "POST", body: form });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      bodyEl.value = "";
+      setPhoto(null);
+      status.textContent = "🎄 Sent! Look at the screen ✨";
+      status.className = "ok";
+    } catch (err) {
+      status.textContent = "Couldn't send: " + err.message;
+      status.className = "err";
+    } finally {
+      send.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
